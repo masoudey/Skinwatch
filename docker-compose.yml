@@ -1,0 +1,87 @@
+version: "3.9"
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    env_file: .env
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - multimodal-engine
+      - minio
+
+  multimodal-engine:
+    build:
+      context: infra/docker/multimodal-engine
+    ports:
+      - "7000:7000"
+
+  minio:
+    image: minio/minio:RELEASE.2024-05-10T01-41-49Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: skinwatch
+      MINIO_ROOT_PASSWORD: skinwatchsecret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  n8n:
+    image: n8nio/n8n:1.64.0
+    env_file:
+      - .env
+    environment:
+      - N8N_SECURE_COOKIE=true
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_IMPORT_EXPORT_DIR=/home/node/.n8n/skinwatch
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=n8n_db
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_USER=${N8N_DB_USER}
+      - DB_POSTGRESDB_PASSWORD=${N8N_DB_PASSWORD}
+      - DB_POSTGRESDB_DATABASE=${N8N_DB_NAME}
+    ports:
+      - "5678:5678"
+    volumes:
+      - automation/n8n:/home/node/.n8n/skinwatch
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - api
+      - minio
+      - n8n_db
+
+  n8n_db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${N8N_DB_USER}
+      - POSTGRES_PASSWORD=${N8N_DB_PASSWORD}
+      - POSTGRES_DB=${N8N_DB_NAME}
+    volumes:
+      - n8n_db_data:/var/lib/postgresql/data
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/web/Dockerfile
+      args:
+        VITE_API_BASE_URL: http://api:8000
+    ports:
+      - "4173:80"
+    depends_on:
+      - api
+
+volumes:
+  minio_data:
+  n8n_data:
+  n8n_db_data:

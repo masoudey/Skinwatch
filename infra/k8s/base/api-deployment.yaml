@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: skinwatch-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: skinwatch-api
+  template:
+    metadata:
+      labels:
+        app: skinwatch-api
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/example/skinwatch-api:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: skinwatch-secrets
+                  key: database_url
+            - name: MINIO_ENDPOINT
+              value: http://minio:9000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: skinwatch-api
+spec:
+  selector:
+    app: skinwatch-api
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000

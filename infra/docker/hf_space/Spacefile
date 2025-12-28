@@ -1,0 +1,6 @@
+sdk: docker
+app_port: 8000
+docker:
+  build:
+    context: ../..
+    dockerfile: Dockerfile

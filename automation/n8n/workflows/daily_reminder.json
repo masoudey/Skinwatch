@@ -1,0 +1,197 @@
+{
+  "name": "Elderly Care - Daily Reminder",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Cron - Every Morning",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "parameters": {
+        "triggerTimes": [
+          {
+            "hour": 9,
+            "minute": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "2",
+      "name": "Get Active Patients",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [520, 300],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id::text AS patient_id, name, preferred_channel, channel_handle, medications\\nFROM patients\\nWHERE is_active = true AND morning_reminder = true;"
+      },
+      "credentials": {
+        "postgres": "skinwatch-db"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Split In Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [820, 300],
+      "parameters": {
+        "batchSize": 50
+      }
+    },
+    {
+      "id": "4",
+      "name": "Build Reminder Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [1120, 300],
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "patient_id",
+              "value": "={{$json[\"patient_id\"]}}"
+            },
+            {
+              "name": "channel",
+              "value": "={{$json[\"preferred_channel\"] || 'web'}}"
+            },
+            {
+              "name": "handle",
+              "value": "={{$json[\"channel_handle\"] || $json[\"patient_id\"]}}"
+            },
+            {
+              "name": "text",
+              "value": "Hello {{$json[\"name\"]}} 👋\\nThis is your daily check-in.\\nHow are you feeling today?\\nMedications: {{$json[\"medications\"] || '(no medications registered)'}}."
+            },
+            {
+              "name": "type",
+              "value": "check_in"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5",
+      "name": "Send Notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1420, 300],
+      "parameters": {
+        "url": "http://api:8000/notify",
+        "method": "POST",
+        "jsonParameters": true,
+        "bodyParametersJson": "{\\n  \\\"channel\\\": \\\"{{$json[\\\"channel\\\"]}}\\\",\\n  \\\"handle\\\": \\\"{{$json[\\\"handle\\\"]}}\\\",\\n  \\\"text\\\": \\\"{{$json[\\\"text\\\"]}}\\\"\\n}"
+      }
+    },
+    {
+      "id": "6",
+      "name": "Log Reminder",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [1720, 300],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO reminders (patient_id, sent_at, type, status)\\nVALUES ('{{$json[\"patient_id\"]}}'::uuid, NOW(), {{$json[\"type\"]}}, 'sent');"
+      },
+      "credentials": {
+        "postgres": "skinwatch-db"
+      }
+    },
+    {
+      "id": "7",
+      "name": "Next Batch?",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [2020, 300],
+      "parameters": {
+        "batchSize": 50,
+        "options": {
+          "reset": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cron - Every Morning": {
+      "main": [
+        [
+          {
+            "node": "Get Active Patients",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Patients": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches": {
+      "main": [
+        [
+          {
+            "node": "Build Reminder Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Reminder Text": {
+      "main": [
+        [
+          {
+            "node": "Send Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Notification": {
+      "main": [
+        [
+          {
+            "node": "Log Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Reminder": {
+      "main": [
+        [
+          {
+            "node": "Next Batch?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next Batch?": {
+      "main": [
+        [
+          {
+            "node": "Build Reminder Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

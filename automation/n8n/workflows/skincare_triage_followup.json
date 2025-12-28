@@ -1,0 +1,220 @@
+{
+  "name": "SkinWatch AutoOps",
+  "nodes": [
+    {
+      "parameters": {
+        "cronExpression": "0 2 * * *"
+      },
+      "name": "Nightly Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://api:8000/health",
+        "responseFormat": "json",
+        "options": {}
+      },
+      "name": "API Health Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [420, 180]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS pending FROM automation_runs WHERE status = 'running';"
+      },
+      "name": "Check Automation Load",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [420, 420],
+      "credentials": {
+        "postgres": "skinwatch-db"
+      }
+    },
+    {
+      "parameters": {
+        "url": "http://ml-runner:8080/ingest-guidelines",
+        "method": "POST",
+        "responseFormat": "json",
+        "jsonParameters": true,
+        "options": {}
+      },
+      "name": "Trigger Guideline Ingestion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [640, 180]
+    },
+    {
+      "parameters": {
+        "url": "http://ml-runner:8080/train-text-adapter",
+        "method": "POST",
+        "responseFormat": "json",
+        "jsonParameters": true,
+        "options": {}
+      },
+      "name": "Train Text Adapter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [640, 360]
+    },
+    {
+      "parameters": {
+        "url": "http://ml-runner:8080/train-vision-adapter",
+        "method": "POST",
+        "responseFormat": "json",
+        "jsonParameters": true,
+        "options": {}
+      },
+      "name": "Train Vision Adapter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [640, 540]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "automation_runs",
+        "columns": "workflow_name, status, payload_jsonb",
+        "values": "SkinWatch AutoOps,={{$json[\"status\"] || 'running'}},={{$json}}"
+      },
+      "name": "Log Automation Run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [880, 300],
+      "credentials": {
+        "postgres": "skinwatch-db"
+      }
+    },
+    {
+      "parameters": {
+        "url": "http://api:8000/chat/triage",
+        "method": "POST",
+        "responseFormat": "json",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{\"patient_id\": \"demo\",\"symptoms_text\": \"automation probe\"}"
+      },
+      "name": "Smoke Test Triage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1080, 180]
+    },
+    {
+      "parameters": {
+        "url": "https://hooks.slack.com/services/T000/B000/XYZ",
+        "method": "POST",
+        "responseFormat": "string",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{\"text\": \"SkinWatch automation completed\"}"
+      },
+      "name": "Notify Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1280, 300]
+    }
+  ],
+  "connections": {
+    "Nightly Trigger": {
+      "main": [
+        [
+          {
+            "node": "API Health Check",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Automation Load",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Health Check": {
+      "main": [
+        [
+          {
+            "node": "Trigger Guideline Ingestion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Automation Load": {
+      "main": [
+        [
+          {
+            "node": "Train Text Adapter",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Train Vision Adapter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Guideline Ingestion": {
+      "main": [
+        [
+          {
+            "node": "Log Automation Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Train Text Adapter": {
+      "main": [
+        [
+          {
+            "node": "Log Automation Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Train Vision Adapter": {
+      "main": [
+        [
+          {
+            "node": "Log Automation Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Automation Run": {
+      "main": [
+        [
+          {
+            "node": "Smoke Test Triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Smoke Test Triage": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

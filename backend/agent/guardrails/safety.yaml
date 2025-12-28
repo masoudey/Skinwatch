@@ -1,0 +1,24 @@
+version: 1
+red_flags:
+  - id: chest_pain_dyspnea
+    if_any:
+      - symptom: chest_pain
+      - symptom: shortness_of_breath
+    triage: EMERGENCY
+    message: "Chest pain with breathlessness can be life-threatening. Call emergency services now."
+  - id: anaphylaxis_signs
+    if_any:
+      - symptom: face_swelling
+      - symptom: tongue_swelling
+      - symptom: wheezing
+    triage: EMERGENCY
+    message: "Possible severe allergic reaction. Call emergency now."
+image_quality:
+  - id: low_light_blur
+    if:
+      image:
+        low_light: true
+        blurry: true
+    action: request_retake
+language:
+  max_reading_grade: 7

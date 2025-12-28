@@ -1,0 +1,1 @@
+# Placeholder message schema

@@ -1,0 +1,48 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "SkinWatch API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Obtain JWT",
+        "responses": {
+          "200": {
+            "description": "JWT token"
+          }
+        }
+      }
+    },
+    "/media/presign": {
+      "post": {
+        "summary": "Presign upload"
+      }
+    },
+    "/fhir/{type}": {
+      "post": {"summary": "Upsert FHIR"},
+      "get": {"summary": "Query FHIR"}
+    },
+    "/chat/triage": {
+      "post": {
+        "summary": "Run multimodal triage",
+        "responses": {
+          "200": {
+            "description": "Structured triage output"
+          }
+        }
+      }
+    }
+  }
+}

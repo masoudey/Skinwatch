@@ -1,0 +1,9 @@
+name: Frontend CI
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm --prefix frontend/web install
+      - run: npm --prefix frontend/web run build

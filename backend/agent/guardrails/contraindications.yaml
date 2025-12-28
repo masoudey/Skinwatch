@@ -1,0 +1,14 @@
+version: 1
+contraindications:
+  - id: bleeding_on_anticoagulant
+    require:
+      - medication_class: anticoagulant
+      - symptom: bleeding
+    advice_add: "Maintain continuous pressure for 10–15 minutes; because you’re on a blood thinner, seek urgent care if bleeding persists >30 minutes or if you feel dizzy."
+  - id: nsaid_ckd
+    require:
+      - condition: chronic_kidney_disease
+    forbid_advice_contains:
+      - NSAID
+      - ibuprofen
+    replace_with: "Use paracetamol (acetaminophen) per label unless contraindicated; consult your GP."

@@ -1,0 +1,278 @@
+{
+  "name": "Elderly Care Chatbot - Realtime",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Incoming Message Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "parameters": {
+        "path": "elderly-chatbot/message",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "2",
+      "name": "Get Patient Profile",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [520, 300],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT p.*, c.email AS caregiver_email, c.telegram_chat_id AS caregiver_chat_id FROM patients p LEFT JOIN caregivers c ON p.caregiver_id = c.id WHERE p.external_id = '{{$json[\"body\"][\"user_id\"]}}';"
+      },
+      "credentials": {
+        "postgres": "skinwatch-db"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Get Knowledge Snippets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [820, 300],
+      "parameters": {
+        "url": "http://api:8000/rag/search",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{\n  \"query\": \"{{$json[\"body\"][\"text\"]}}\",\n  \"patient_id\": \"{{$json[\"body\"][\"user_id\"]}}\"\n}"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Prepare LLM Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [1120, 300],
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "prompt",
+              "value": "You are responding to an elderly patient.\\n\\nPatient profile:\\n- Name: {{$json[\"rows\"][0][\"name\"]}}\\n- Age: {{$json[\"rows\"][0][\"age\"]}}\\n- Conditions: {{$json[\"rows\"][0][\"conditions\"]}}\\n- Allergies: {{$json[\"rows\"][0][\"allergies\"]}}\\n- Medications: {{$json[\"rows\"][0][\"medications\"]}}\\n- Preferred language: {{$json[\"rows\"][0][\"language\"]}}\\n\\nRelevant medical context (may be empty):\\n{{$json[\"data\"][\"snippets\"]}}\\n\\nUser message:\\n\"{{$json[\"body\"][\"text\"]}}\"\\n\\nTasks:\\n1. Write a kind, empathetic reply in the patient's preferred language (or same language as the message). Use short sentences. No diagnosis.\\n2. Decide risk_level: ok | check_soon | urgent.\\n3. If risk_level is not \"ok\", write a short explanation for the caregiver in English (1–3 sentences).\\n\\nReturn ONLY this JSON:\\n{\\n  \"assistant_reply\": \"...\",\\n  \"risk_level\": \"ok | check_soon | urgent\",\\n  \"caregiver_note\": \"...\"\\n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5",
+      "name": "LLM - OpenAI",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [1420, 300],
+      "parameters": {
+        "resource": "chat",
+        "operation": "createChatCompletion",
+        "model": "gpt-4.1-mini",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a health support assistant for elderly people. Be kind, calm, and patient. Never diagnose or change medication. Escalate urgent symptoms immediately."
+          },
+          {
+            "role": "user",
+            "content": "{{$json[\"prompt\"]}}"
+          }
+        ]
+      },
+      "credentials": {
+        "openAiApi": "skinwatch-openai"
+      }
+    },
+    {
+      "id": "6",
+      "name": "Parse LLM JSON",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1720, 300],
+      "parameters": {
+        "functionCode": "const raw = $json[\"choices\"][0][\"message\"][\"content\"];\\nlet parsed;\\ntry {\\n  parsed = JSON.parse(raw);\\n} catch (error) {\\n  parsed = {\\n    assistant_reply: \"I'm sorry, I can't process this right now. Please contact your caregiver if you need help.\",\\n    risk_level: \"check_soon\",\\n    caregiver_note: \"LLM JSON parse failed: \" + error.message\\n  };\\n}\\nreturn {\\n  ...$json,\\n  assistant_reply: parsed.assistant_reply,\\n  risk_level: parsed.risk_level,\\n  caregiver_note: parsed.caregiver_note\\n};"
+      }
+    },
+    {
+      "id": "7",
+      "name": "Log Conversation",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [2020, 300],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO conversations (patient_id, user_message, assistant_reply, risk_level, language, source)\\nVALUES (\\n  (SELECT id FROM patients WHERE external_id = '{{$json[\"body\"][\"user_id\"]}}'),\\n  '{{$json[\"body\"][\"text\"]}}',\\n  '{{$json[\"assistant_reply\"]}}',\\n  '{{$json[\"risk_level\"]}}',\\n  '{{$json[\"rows\"][0][\"language\"]}}',\\n  'chat'\\n);"
+      },
+      "credentials": {
+        "postgres": "skinwatch-db"
+      }
+    },
+    {
+      "id": "8",
+      "name": "Check Risk Level",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [2320, 300],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json[\"risk_level\"]}}",
+              "operation": "equal",
+              "value2": "urgent"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9",
+      "name": "Reply to User",
+      "type": "n8n-nodes-base.httpResponse",
+      "typeVersion": 1,
+      "position": [2620, 220],
+      "parameters": {
+        "responseCode": 200,
+        "responseBody": "={{ { \"reply\": $json[\"assistant_reply\"] } }}"
+      }
+    },
+    {
+      "id": "10",
+      "name": "Create Alert",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [2620, 420],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO alerts (patient_id, caregiver_id, trigger_type, risk_level, summary)\\nVALUES (\\n  (SELECT id FROM patients WHERE external_id = '{{$json[\"body\"][\"user_id\"]}}'),\\n  (SELECT caregiver_id FROM patients WHERE external_id = '{{$json[\"body\"][\"user_id\"]}}'),\\n  'urgent_message',\\n  '{{$json[\"risk_level\"]}}',\\n  '{{$json[\"caregiver_note\"]}}'\\n);"
+      },
+      "credentials": {
+        "postgres": "skinwatch-db"
+      }
+    },
+    {
+      "id": "11",
+      "name": "Notify Caregiver",
+      "type": "n8n-nodes-base.sendEmail",
+      "typeVersion": 1,
+      "position": [2920, 420],
+      "parameters": {
+        "fromEmail": "bot@skinwatch.local",
+        "toEmail": "={{$json[\"rows\"][0][\"caregiver_email\"]}}",
+        "subject": "URGENT alert for {{$json[\"rows\"][0][\"name\"]}}",
+        "text": "Patient: {{$json[\"rows\"][0][\"name\"]}}\\nUser message: {{$json[\"body\"][\"text\"]}}\\nAssistant note: {{$json[\"caregiver_note\"]}}\\nRisk level: {{$json[\"risk_level\"]}}"
+      },
+      "credentials": {
+        "smtp": "skinwatch-smtp"
+      }
+    }
+  ],
+  "connections": {
+    "Incoming Message Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get Patient Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Patient Profile": {
+      "main": [
+        [
+          {
+            "node": "Get Knowledge Snippets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Knowledge Snippets": {
+      "main": [
+        [
+          {
+            "node": "Prepare LLM Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare LLM Prompt": {
+      "main": [
+        [
+          {
+            "node": "LLM - OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM - OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Parse LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse LLM JSON": {
+      "main": [
+        [
+          {
+            "node": "Log Conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Conversation": {
+      "main": [
+        [
+          {
+            "node": "Check Risk Level",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Risk Level": {
+      "main": [
+        [
+          {
+            "node": "Reply to User",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create Alert",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Create Alert": {
+      "main": [
+        [
+          {
+            "node": "Notify Caregiver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

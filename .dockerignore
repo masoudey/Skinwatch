@@ -1,0 +1,11 @@
+.git
+.gitignore
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+clients/web/node_modules/
+clients/web/dist/
+clients/mobile/
+automations/n8n/.n8n/
+*.log

@@ -1,0 +1,1 @@
+# Placeholder MCP audit logging

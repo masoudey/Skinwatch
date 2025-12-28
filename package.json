@@ -1,0 +1,5 @@
+{
+  "name": "skincare-med-agent",
+  "private": true,
+  "workspaces": ["frontend/web", "frontend/mobile"]
+}

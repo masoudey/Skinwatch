@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TriageResponse",
+  "type": "object",
+  "properties": {
+    "triage": {"type": "string", "enum": ["EMERGENCY", "URGENT_TODAY", "GP_24_72H", "HOME_CARE"]},
+    "why": {"type": "array", "items": {"type": "string"}},
+    "what_to_do_now": {"type": "array", "items": {"type": "string"}},
+    "watch_out": {"type": "array", "items": {"type": "string"}},
+    "citations": {"type": "array", "items": {"type": "string"}},
+    "careplan": {"type": "object"}
+  },
+  "required": ["triage", "why", "what_to_do_now", "watch_out", "citations", "careplan"],
+  "additionalProperties": false
+}
