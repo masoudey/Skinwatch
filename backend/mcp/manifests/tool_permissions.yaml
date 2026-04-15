@@ -1,1 +1,37 @@
-roles: {}
+default:
+  scopes:
+    - api
+    - device
+  require_approval: false
+
+tools:
+  medical_records.query:
+    scopes:
+      - api
+      - device
+    require_approval: false
+  guideline.search:
+    scopes:
+      - api
+      - device
+    require_approval: false
+  guardrails.check:
+    scopes:
+      - api
+      - device
+    require_approval: false
+  careplan.write:
+    scopes:
+      - api
+    high_risk: true
+    require_approval: true
+  automations.log:
+    scopes:
+      - api
+      - device
+    require_approval: false
+  triage.generate:
+    scopes:
+      - api
+    high_risk: true
+    require_approval: true

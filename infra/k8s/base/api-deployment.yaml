@@ -2,6 +2,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: skinwatch-api
+  labels:
+    app.kubernetes.io/name: skinwatch-api
+    app.kubernetes.io/component: api
 spec:
   replicas: 2
   selector:
@@ -11,29 +14,91 @@ spec:
     metadata:
       labels:
         app: skinwatch-api
+        app.kubernetes.io/name: skinwatch-api
+        app.kubernetes.io/component: api
     spec:
+      serviceAccountName: skinwatch-api
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: skinwatch-api
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: skinwatch-api
       containers:
         - name: api
           image: ghcr.io/example/skinwatch-api:latest
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
-          env:
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: skinwatch-secrets
-                  key: database_url
-            - name: MINIO_ENDPOINT
-              value: http://minio:9000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: skinwatch-config
+            - secretRef:
+                name: skinwatch-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: skinwatch-api
+  labels:
+    app.kubernetes.io/name: skinwatch-api
 spec:
   selector:
     app: skinwatch-api
   ports:
-    - protocol: TCP
+    - name: http
+      protocol: TCP
       port: 80
-      targetPort: 8000
+      targetPort: http

@@ -1,2 +1,182 @@
-version: '3.9'
-services: {}
+services:
+  api:
+    image: ${API_IMAGE:-ghcr.io/example/skinwatch-api:latest}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      API_DEBUG: "false"
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:postgres@postgres:5432/skinwatch}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      redis:
+        condition: service_started
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  mcp:
+    image: ${MCP_IMAGE:-ghcr.io/example/skinwatch-api:latest}
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: ["uvicorn", "backend.api.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      API_DEBUG: "false"
+      ENABLE_MCP: "true"
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:postgres@postgres:5432/skinwatch}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+    ports:
+      - "8100:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  temporal-worker:
+    image: ${WORKER_IMAGE:-ghcr.io/example/skinwatch-worker:latest}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TEMPORAL_ENABLED: "true"
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://postgres:postgres@postgres:5432/skinwatch}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/example/skinwatch-web:latest}
+    restart: unless-stopped
+    ports:
+      - "4173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-skinwatch}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+
+  minio:
+    image: minio/minio:RELEASE.2024-05-10T01-41-49Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-skinwatch}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-skinwatchsecret}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  n8n-db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${N8N_DB_USER:-n8n}
+      POSTGRES_PASSWORD: ${N8N_DB_PASSWORD:-n8npass}
+      POSTGRES_DB: ${N8N_DB_NAME:-n8n}
+    volumes:
+      - n8n_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: n8nio/n8n:1.64.0
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      N8N_SECURE_COOKIE: "true"
+      N8N_BASIC_AUTH_ACTIVE: "true"
+      N8N_BASIC_AUTH_USER: ${N8N_BASIC_AUTH_USER:-admin}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_BASIC_AUTH_PASSWORD:-changeme}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-change-me-encryption-key}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_IMPORT_EXPORT_DIR: /home/node/.n8n/skinwatch
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: n8n-db
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_USER: ${N8N_DB_USER:-n8n}
+      DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD:-n8npass}
+      DB_POSTGRESDB_DATABASE: ${N8N_DB_NAME:-n8n}
+    ports:
+      - "5678:5678"
+    volumes:
+      - ./automation/n8n:/home/node/.n8n/skinwatch
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      n8n-db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.108.0
+    restart: unless-stopped
+    command:
+      - "--config=/etc/otelcol/config.yaml"
+    volumes:
+      - ./observability-stack/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  n8n_data:
+  n8n_db_data:

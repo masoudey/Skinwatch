@@ -1,4 +1,4 @@
-"""Add hybrid FHIR tables with typed columns and JSONB payloads."""
+"""Add hybrid medical records tables with typed columns and JSONB payloads."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ depends_on = None
 def upgrade() -> None:
     op.execute(
         """
-        CREATE TABLE IF NOT EXISTS fhir_conditions (
+        CREATE TABLE IF NOT EXISTS medical_records_conditions (
             id TEXT PRIMARY KEY,
             patient_id UUID REFERENCES patients(id),
             encounter_id TEXT,
@@ -28,10 +28,10 @@ def upgrade() -> None:
             resource_jsonb JSONB NOT NULL,
             indexed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
-        CREATE INDEX IF NOT EXISTS idx_fhir_conditions_patient ON fhir_conditions (patient_id, onset_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_fhir_conditions_code ON fhir_conditions (code);
+        CREATE INDEX IF NOT EXISTS idx_medical_records_conditions_patient ON medical_records_conditions (patient_id, onset_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_medical_records_conditions_code ON medical_records_conditions (code);
 
-        CREATE TABLE IF NOT EXISTS fhir_medication_statements (
+        CREATE TABLE IF NOT EXISTS medical_records_medication_statements (
             id TEXT PRIMARY KEY,
             patient_id UUID REFERENCES patients(id),
             encounter_id TEXT,
@@ -44,10 +44,10 @@ def upgrade() -> None:
             resource_jsonb JSONB NOT NULL,
             indexed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
-        CREATE INDEX IF NOT EXISTS idx_fhir_med_patient ON fhir_medication_statements (patient_id, effective_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_fhir_med_code ON fhir_medication_statements (code);
+        CREATE INDEX IF NOT EXISTS idx_medical_records_med_patient ON medical_records_medication_statements (patient_id, effective_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_medical_records_med_code ON medical_records_medication_statements (code);
 
-        CREATE TABLE IF NOT EXISTS fhir_observations (
+        CREATE TABLE IF NOT EXISTS medical_records_observations (
             id TEXT PRIMARY KEY,
             patient_id UUID REFERENCES patients(id),
             encounter_id TEXT,
@@ -61,10 +61,10 @@ def upgrade() -> None:
             resource_jsonb JSONB NOT NULL,
             indexed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
-        CREATE INDEX IF NOT EXISTS idx_fhir_obs_patient ON fhir_observations (patient_id, effective_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_fhir_obs_code ON fhir_observations (code);
+        CREATE INDEX IF NOT EXISTS idx_medical_records_obs_patient ON medical_records_observations (patient_id, effective_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_medical_records_obs_code ON medical_records_observations (code);
 
-        CREATE TABLE IF NOT EXISTS fhir_allergy_intolerances (
+        CREATE TABLE IF NOT EXISTS medical_records_allergy_intolerances (
             id TEXT PRIMARY KEY,
             patient_id UUID REFERENCES patients(id),
             encounter_id TEXT,
@@ -77,8 +77,8 @@ def upgrade() -> None:
             resource_jsonb JSONB NOT NULL,
             indexed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
-        CREATE INDEX IF NOT EXISTS idx_fhir_allergy_patient ON fhir_allergy_intolerances (patient_id, recorded_at DESC);
-        CREATE INDEX IF NOT EXISTS idx_fhir_allergy_code ON fhir_allergy_intolerances (code);
+        CREATE INDEX IF NOT EXISTS idx_medical_records_allergy_patient ON medical_records_allergy_intolerances (patient_id, recorded_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_medical_records_allergy_code ON medical_records_allergy_intolerances (code);
         """
     )
 

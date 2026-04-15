@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
+
 from typing import Any
 
 from backend.agent.graph.state import GraphState
 from backend.agent.tools import interaction_tools as llm_generate
+from backend.agent.tools import medication_tools
 
 
 CLARIFY_MAX_QUESTIONS = 3
@@ -77,6 +80,67 @@ async def intent_response(state: GraphState) -> dict[str, Any]:
     return {"response": response}
 
 
+async def medication_update_response(state: GraphState) -> dict[str, Any]:
+    request = state.get("request")
+    entities = state.get("nlu_entities") or {}
+    if not request:
+        response = {
+            "triage": "HOME_CARE",
+            "why": ["Missing patient context."],
+            "what_to_do_now": ["Please try again."],
+            "watch_out": [],
+            "citations": ["system:error"],
+            "careplan": {"status": "draft"},
+            "guardrails": [],
+        }
+        return {"response": response}
+
+    fields = medication_tools.extract_medication_fields(entities)
+    if not (fields.get("medication_name") or fields.get("med_class")):
+        questions = _clarification_questions("medication_update", entities, _has_media(state))
+        response = {
+            "triage": "HOME_CARE",
+            "why": ["I need medication details to update your record."],
+            "what_to_do_now": questions or ["Which medication or cream are you using?"],
+            "watch_out": ["If you are having a reaction or worsening symptoms, seek care."],
+            "citations": ["system:medication_update"],
+            "careplan": {"status": "needs_clarification", "summary": "Awaiting medication details"},
+            "guardrails": [],
+        }
+        return {"response": response}
+
+    source_text = state.get("combined_text") or request.symptoms_text or ""
+    await asyncio.to_thread(
+        medication_tools.upsert_medication_statement,
+        request.patient_id,
+        entities,
+        source_text,
+    )
+
+    follow_ups = []
+    if not fields.get("dose"):
+        follow_ups.append("What dose or amount are you using?")
+    if not fields.get("frequency"):
+        follow_ups.append("How often do you use it?")
+    if not fields.get("last_intake"):
+        follow_ups.append("When was your last application or dose?")
+
+    response = {
+        "triage": "HOME_CARE",
+        "why": ["Medication update saved to your record."],
+        "what_to_do_now": (
+            ["I have logged this medication update."] + follow_ups
+            if follow_ups
+            else ["I have logged this medication update."]
+        ),
+        "watch_out": ["If you have side effects or worsening symptoms, seek medical advice."],
+        "citations": ["system:medication_update"],
+        "careplan": {"status": "draft", "summary": "Medication update recorded"},
+        "guardrails": [],
+    }
+    return {"response": response}
+
+
 async def clarification_response(state: GraphState) -> dict[str, Any]:
     intent = state.get("nlu_intent") or "needs_clarification"
     nlu_result = state.get("nlu_result") or {}
@@ -95,7 +159,6 @@ async def clarification_response(state: GraphState) -> dict[str, Any]:
         "guardrails": [],
     }
     return {"response": response}
-
 
 
 def emergency_response(state: GraphState) -> dict[str, Any]:

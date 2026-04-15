@@ -1,3 +1,67 @@
 {
-  "tools": []
+  "version": "1.1.0",
+  "tools": [
+    {
+      "name": "medical_records.query",
+      "description": "Query typed medical records and canonical JSON resources",
+      "requires_approval": false
+    },
+    {
+      "name": "guideline.search",
+      "description": "Retrieve curated guideline snippets for RAG grounding",
+      "requires_approval": false
+    },
+    {
+      "name": "guardrails.check",
+      "description": "Run deterministic safety checks over user inputs",
+      "requires_approval": false
+    },
+    {
+      "name": "careplan.write",
+      "description": "Persist care plan payloads for a patient",
+      "requires_approval": true
+    },
+    {
+      "name": "automations.log",
+      "description": "Record workflow telemetry and status transitions",
+      "requires_approval": false
+    },
+    {
+      "name": "triage.generate",
+      "description": "Generate a triage response from prepared context",
+      "requires_approval": true
+    }
+  ],
+  "resources": [
+    {
+      "uri": "manifest://tool_manifest",
+      "description": "MCP tool manifest"
+    },
+    {
+      "uri": "manifest://tool_permissions",
+      "description": "MCP approval and scope policies"
+    },
+    {
+      "uri": "schema://response_schema.json",
+      "description": "LLM response schema"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "system",
+      "uri": "prompt://system"
+    },
+    {
+      "name": "policy",
+      "uri": "prompt://policy"
+    },
+    {
+      "name": "response",
+      "uri": "prompt://response"
+    },
+    {
+      "name": "extraction",
+      "uri": "prompt://extraction"
+    }
+  ]
 }

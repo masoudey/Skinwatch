@@ -21,6 +21,9 @@ class TriageRequest(BaseModel):
     media_ids: list[str] = Field(default_factory=list)
     audio_id: str | None = None
     questionnaire: Questionnaire | None = None
+    agent_session_id: str | None = None
+    agent_scopes: list[str] = Field(default_factory=list)
+    agent_approved_tools: list[str] = Field(default_factory=list)
 
 
 class CarePlan(BaseModel):

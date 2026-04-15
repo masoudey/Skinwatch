@@ -49,3 +49,21 @@ class ChatWebhookRequest(BaseModel):
     user_id: str
     text: str
     channel: str = "web"
+
+
+class NotifyWorkflowRequest(NotifyRequest):
+    patient_id: str | None = None
+    user_id: str | None = None
+    followup_after_minutes: int = Field(default=0, ge=0, le=60 * 24)
+    followup_text: str | None = None
+    escalate: bool = False
+    escalation_severity: str | None = None
+    escalation_reason: str | None = None
+
+
+class WorkflowLaunchResponse(BaseModel):
+    status: str
+    workflow_id: str | None = None
+    run_id: str | None = None
+    task_queue: str | None = None
+    detail: str | None = None

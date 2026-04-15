@@ -1,0 +1,15 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: skinwatch-api
+spec:
+  minReplicas: 4
+  maxReplicas: 12
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: skinwatch-mcp
+spec:
+  minReplicas: 2
+  maxReplicas: 8

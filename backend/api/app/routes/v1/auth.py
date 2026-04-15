@@ -13,7 +13,7 @@ async def login(payload: LoginRequest) -> TokenResponse:
     # Placeholder auth: accept any non-empty credentials to keep scaffold simple.
     if not payload.username or not payload.password:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing credentials")
-    token = create_access_token(subject=payload.username)
+    token = create_access_token(subject=payload.username, scopes=["api"])
     return TokenResponse(access_token=token)
 
 

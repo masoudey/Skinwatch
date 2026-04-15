@@ -82,6 +82,20 @@ def main() -> None:
     base_model_id = _resolve_base(args)
     train_method = _resolve_train_method(args)
 
+    from ml.training.experiment_tracking import ExperimentTracker
+
+    tracker = ExperimentTracker(
+        experiment="skinwatch-sft",
+        run_name=f"sft-{train_method}-{base_model_id.split('/')[-1]}",
+        tags={"modality": "llm", "method": train_method},
+    )
+    tracker.__enter__()
+    tracker.log_params({
+        "base_model": base_model_id, "mode": args.mode, "train_method": train_method,
+        "epochs": args.epochs, "batch_size": args.batch_size, "learning_rate": args.lr,
+        "max_seq_len": args.max_seq_len, "lora_r": args.lora_r, "lora_alpha": args.lora_alpha,
+    })
+
     tokenizer = AutoTokenizer.from_pretrained(base_model_id, use_fast=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -125,7 +139,7 @@ def main() -> None:
         fp16=torch_cfg.fp16,
         bf16=torch_cfg.bf16,
         gradient_checkpointing=args.gradient_checkpointing,
-        report_to="none",
+        report_to=tracker.get_report_to(),
     )
 
     trainer = SFTTrainer(
@@ -141,7 +155,10 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=True)
     trainer.save_model(args.output)
     tokenizer.save_pretrained(args.output)
-    print(f"✅ Saved SFT model to {args.output} (mode={args.mode}, method={train_method})")
+    tracker.log_artifacts(args.output, artifact_path="model")
+    tracker.register_model(args.output, name="skinwatch-llm-sft", stage="Staging")
+    tracker.__exit__(None, None, None)
+    print(f"Saved SFT model to {args.output} (mode={args.mode}, method={train_method})")
 
 
 if __name__ == "__main__":

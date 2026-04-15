@@ -1,0 +1,46 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: skinwatch
+spec:
+  tls:
+    - hosts:
+        - api.skinwatch.example.com
+      secretName: skinwatch-api-tls
+    - hosts:
+        - mcp.skinwatch.example.com
+      secretName: skinwatch-mcp-tls
+    - hosts:
+        - automations.skinwatch.example.com
+      secretName: skinwatch-n8n-tls
+  rules:
+    - host: api.skinwatch.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: skinwatch-api
+                port:
+                  number: 80
+    - host: mcp.skinwatch.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: skinwatch-mcp
+                port:
+                  number: 80
+    - host: automations.skinwatch.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: skinwatch-n8n
+                port:
+                  number: 5678

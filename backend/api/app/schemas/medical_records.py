@@ -4,14 +4,14 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
-class FhirResource(BaseModel):
+class MedicalRecordsResource(BaseModel):
     resource_type: str
     patient_id: str
     resource: dict[str, Any]
     indexed_at: datetime | None = None
 
 
-class FhirQuery(BaseModel):
+class MedicalRecordsQuery(BaseModel):
     resource_type: str
     patient_id: str | None = None
     filters: dict[str, Any] = Field(default_factory=dict)

@@ -1,23 +1,23 @@
 # SkinWatch Architecture (v1.0)
 
 ## Scope
-Safety-aware multimodal triage & self-care assistant for older adults. Consumes FHIR history + vision + voice + text to produce personalized guidance and escalation decisions (not diagnoses).
+Safety-aware multimodal triage & self-care assistant for older adults. Consumes medical records history + vision + voice + text to produce personalized guidance and escalation decisions (not diagnoses).
 
 ## System Overview
 - **Clients**: React Native mobile (MVP) + caregiver web (v2) with large-text, high-contrast UI.
 - **Core Services** (FastAPI microservices wired via API gateway):
   - `api-gateway`: auth + orchestration (this repo).
-  - `patient-profile`: Postgres JSONB FHIR store + Feast/SQL features.
+  - `patient-profile`: Postgres JSONB medical records store + Feast/SQL features.
   - `guardrails`: deterministic YAML rule packs.
   - `retrieval`: pgvector-backed RAG over patient timeline + clinical guidelines.
   - `multimodal-engine`: VLM (Qwen2-VL) + Whisper ASR + Llama-3.1 generator behind a tool router.
   - `mlops`: adapter training, evaluation, registry.
   - `observability`: metrics/logs/safety stream (Prometheus + Grafana + ELK).
-- **Data plane**: Postgres 16 (Neon connection), pgvector, MinIO/S3 for media, Feast for rolling features, optional MCP tools (`fhir.query`, `vector.search`, `rules.check`, `careplan.write`, `notes.write`).
+- **Data plane**: Postgres 16 (Neon connection), pgvector, MinIO/S3 for media, Feast for rolling features, optional MCP tools (`medical_records.query`, `vector.search`, `rules.check`, `careplan.write`, `notes.write`).
 
 ## Tech Stack
 - Python 3.11, FastAPI, SQLAlchemy, Alembic, Pydantic.
-- Postgres 16 hosted by Neon (`postgresql://neondb_owner:…`), pgvector extension, JSONB FHIR payloads.
+- Postgres 16 hosted by Neon (`postgresql://neondb_owner:…`), pgvector extension, JSONB medical records payloads.
 - Object store: MinIO locally, S3 in prod with presigned uploads.
 - Infra: Docker/Docker Compose (local), Kubernetes (prod), GitHub Actions CI, Weights & Biases/MLflow registry.
 - Deployable to Hugging Face Spaces via Docker Spacefile for demos.
@@ -32,19 +32,19 @@ Safety-aware multimodal triage & self-care assistant for older adults. Consumes 
 ## Data & Schema
 Key tables:
 - `patients`, `encounters` → demographic + visit metadata.
-- `fhir_resources` → JSONB FHIR payloads indexed w/ GIN.
+- `medical_records_resources` → JSONB medical records payloads indexed w/ GIN.
 - `media_blobs` + `media_annotations` → uploaded assets and clinician/VLM labels.
 - `embeddings`, `guideline_chunks` → pgvector stores for patient timeline + curated guidelines.
 - `triage_sessions` → raw multimodal request/response/guardrail logs per encounter.
 - `careplans`, `rules_audit`, `safety_events` → downstream actions & safety instrumentation.
 - `model_artifacts`, `training_runs`, `automation_runs` → ML + automation observability.
-JSONB holds FHIR types (Patient, Condition, MedicationStatement, AllergyIntolerance, Observation, Media, CarePlan, QuestionnaireResponse, DiagnosticReport). HNSW indexes exist on embedding-heavy tables; timestamps default to NOW() for lineage.
+JSONB holds medical record types (Patient, Condition, MedicationStatement, AllergyIntolerance, Observation, Media, CarePlan, QuestionnaireResponse, DiagnosticReport). HNSW indexes exist on embedding-heavy tables; timestamps default to NOW() for lineage.
 
 ## APIs (FastAPI)
 - `POST /auth/login` → JWT.
 - `POST /auth/device` → device pairing token.
 - `POST /media/presign`, `POST /media/commit` for uploads.
-- `POST /fhir/{type}`, `GET /fhir/{type}?patient_id=...` (validated subset of FHIR R4).
+- `POST /records/{type}`, `GET /records/{type}?patient_id=...` (validated subset of medical records R4).
 - `POST /chat/triage` → structured JSON (triage, reasons, advice, citations, careplan_id).
 - Admin endpoints (future): `/ml/adapter/train`, `/ml/models`, `/safety/test-suite/run`.
 
@@ -58,7 +58,7 @@ YAML packs in `backend/agent/guardrails/`. Execution order: parse inputs → red
 
 ## Model Context Protocol layer
 - FastAPI exposes `/mcp/tools` + `/mcp/run/{tool}` when `ENABLE_MCP=true`.
-- Tools currently implemented: `fhir.query`, `guideline.search`, `guardrails.check`, `careplan.write`, `automations.log`.
+- Tools currently implemented: `medical_records.query`, `guideline.search`, `guardrails.check`, `careplan.write`, `automations.log`.
 - N8n workflows, LangChain/LangGraph agents, or MCP-compatible copilots can call these tools instead of hitting bespoke endpoints, ensuring a single source of truth for safety/rule execution.
 
 ## Training Plan (existing datasets only)
@@ -79,7 +79,7 @@ YAML packs in `backend/agent/guardrails/`. Execution order: parse inputs → red
 - n8n automation exports live in `automation/n8n/` and orchestrate nightly guideline ingestion, adapter training triggers, health checks, and Slack alerts while logging to `automation_runs`.
 
 ## Roadmap (12 weeks)
-1. Weeks 1-2: DB schema, auth, media upload, FHIR adapters.
+1. Weeks 1-2: DB schema, auth, media upload, medical records adapters.
 2. Week 3: Wire Whisper + Qwen2-VL; finalize image summary prompt.
 3. Week 4: Guardrails v1 w/ tests.
 4. Week 5: RAG + prompt builder + schema validation.

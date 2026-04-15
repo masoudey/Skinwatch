@@ -13,6 +13,7 @@ services:
     depends_on:
       - multimodal-engine
       - minio
+      - otel-collector
 
   multimodal-engine:
     build:
@@ -80,6 +81,24 @@ services:
       - "4173:80"
     depends_on:
       - api
+
+  temporal-worker:
+    build:
+      context: .
+      dockerfile: infra/docker/worker.Dockerfile
+    env_file: .env
+    depends_on:
+      - api
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.108.0
+    command:
+      - "--config=/etc/otelcol/config.yaml"
+    volumes:
+      - ./observability-stack/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
 
 volumes:
   minio_data:

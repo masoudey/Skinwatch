@@ -1,0 +1,40 @@
+## Triton Inference Server – Vision Classifier (ConvNeXt / ResNet / ViT)
+##
+## Model repository layout:
+##   model_repository/
+##     vision_classifier/
+##       config.pbtxt          <- this file
+##       1/
+##         model.onnx          <- exported by ml.inference.export.export_onnx
+
+name: "vision_classifier"
+platform: "onnxruntime_onnx"
+max_batch_size: 32
+
+input [
+  {
+    name: "pixel_values"
+    data_type: TYPE_FP32
+    dims: [ 3, 224, 224 ]
+  }
+]
+
+output [
+  {
+    name: "logits"
+    data_type: TYPE_FP32
+    dims: [ -1 ]     # num_classes
+  }
+]
+
+dynamic_batching {
+  preferred_batch_size: [ 4, 8, 16 ]
+  max_queue_delay_microseconds: 100000
+}
+
+instance_group [
+  {
+    count: 1
+    kind: KIND_GPU
+  }
+]

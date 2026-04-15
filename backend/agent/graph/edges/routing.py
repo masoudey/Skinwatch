@@ -12,6 +12,8 @@ def route_after_guardrails(state: GraphState) -> str:
     if state.get("nlu_needs_clarification"):
         return "clarify"
     intent = state.get("nlu_intent") or "triage"
+    if intent == "medication_update":
+        return "medication_update"
     if intent and intent != "triage":
         return "non_triage"
     return "triage"

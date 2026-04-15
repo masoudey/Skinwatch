@@ -1,0 +1,45 @@
+## Triton Inference Server – NER Tagger
+##
+## Model repository layout:
+##   model_repository/
+##     ner_tagger/
+##       config.pbtxt          <- this file
+##       1/
+##         model.onnx          <- exported by ml.inference.export.export_onnx
+
+name: "ner_tagger"
+platform: "onnxruntime_onnx"
+max_batch_size: 64
+
+input [
+  {
+    name: "input_ids"
+    data_type: TYPE_INT64
+    dims: [ -1 ]     # variable sequence length
+  },
+  {
+    name: "attention_mask"
+    data_type: TYPE_INT64
+    dims: [ -1 ]
+  }
+]
+
+output [
+  {
+    name: "logits"
+    data_type: TYPE_FP32
+    dims: [ -1, -1 ]  # [seq_len, num_tags]
+  }
+]
+
+dynamic_batching {
+  preferred_batch_size: [ 4, 8, 16, 32 ]
+  max_queue_delay_microseconds: 50000
+}
+
+instance_group [
+  {
+    count: 1
+    kind: KIND_GPU
+  }
+]

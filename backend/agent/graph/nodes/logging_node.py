@@ -28,8 +28,11 @@ async def persist(state: GraphState) -> dict[str, Any]:
     request = state["request"]
     response = state.get("response") or {}
     guardrail_result = state.get("guardrail_result")
-    careplan_id = await asyncio.to_thread(careplan.write, request.patient_id, response)
-    response["careplan_id"] = careplan_id
+    careplan_id = response.get("careplan_id")
+    if not careplan_id and not state.get("skip_careplan_persist"):
+        careplan_id = await asyncio.to_thread(careplan.write, request.patient_id, response)
+    if careplan_id:
+        response["careplan_id"] = careplan_id
     _attach_guardrails(response, guardrail_result)
     await asyncio.to_thread(audit.save, request, response, guardrail_result, state.get("nlu_result"))
     combined_text = state.get("combined_text") or request.symptoms_text or ""

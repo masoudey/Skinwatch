@@ -1,4 +1,124 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: n8n
+  name: skinwatch-n8n
+  labels:
+    app.kubernetes.io/name: skinwatch-n8n
+    app.kubernetes.io/component: automations
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: skinwatch-n8n
+  template:
+    metadata:
+      labels:
+        app: skinwatch-n8n
+        app.kubernetes.io/name: skinwatch-n8n
+        app.kubernetes.io/component: automations
+    spec:
+      serviceAccountName: skinwatch-n8n
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 1000
+      containers:
+        - name: n8n
+          image: n8nio/n8n:1.64.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5678
+              name: http
+          envFrom:
+            - configMapRef:
+                name: skinwatch-n8n-config
+            - secretRef:
+                name: skinwatch-secrets
+          env:
+            - name: DB_TYPE
+              value: postgresdb
+            - name: DB_POSTGRESDB_HOST
+              value: skinwatch-postgres
+            - name: DB_POSTGRESDB_PORT
+              value: "5432"
+            - name: DB_POSTGRESDB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: skinwatch-secrets
+                  key: N8N_DB_USER
+            - name: DB_POSTGRESDB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: skinwatch-secrets
+                  key: N8N_DB_PASSWORD
+            - name: DB_POSTGRESDB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: skinwatch-secrets
+                  key: N8N_DB_NAME
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 40
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
+          volumeMounts:
+            - name: n8n-data
+              mountPath: /home/node/.n8n
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: n8n-data
+          persistentVolumeClaim:
+            claimName: skinwatch-n8n-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: skinwatch-n8n-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: skinwatch-n8n
+  labels:
+    app.kubernetes.io/name: skinwatch-n8n
+spec:
+  selector:
+    app: skinwatch-n8n
+  ports:
+    - name: http
+      protocol: TCP
+      port: 5678
+      targetPort: http

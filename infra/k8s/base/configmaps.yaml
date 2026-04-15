@@ -1,4 +1,64 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: app-config
+  name: skinwatch-config
+data:
+  ENVIRONMENT: production
+  API_DEBUG: "false"
+  API_TITLE: SkinWatch API
+  API_VERSION: 0.1.0
+  CORS_ORIGINS: '["https://app.skinwatch.example.com"]'
+  MINIO_ENDPOINT: http://minio.skinwatch.svc.cluster.local:9000
+  MINIO_BUCKET: skinwatch-media
+  LLM_URL: https://llm.internal.example.com/generate
+  VLM_URL: https://vlm.internal.example.com/vision
+  IMAGE_CLASSIFIER_URL: https://vision-classifier.internal.example.com/classify
+  WHISPER_URL: https://asr.internal.example.com/asr
+  LLM_MODEL_ID: skinwatch-llm
+  EMBEDDING_MODEL: thenlper/gte-small
+  RAG_BACKEND: langchain
+  LANGCHAIN_COLLECTION: skinwatch_guidelines
+  LANGCHAIN_TOP_K: "4"
+  LANGCHAIN_LLAMACPP_MODEL_PATH: ""
+  LANGCHAIN_LLAMACPP_N_CTX: "2048"
+  LANGCHAIN_LLAMACPP_N_GPU_LAYERS: "0"
+  LANGCHAIN_TRACING_V2: "false"
+  LANGCHAIN_PROJECT: SkinWatch
+  ENABLE_MCP: "false"
+  MCP_REQUIRE_APPROVAL: "true"
+  MCP_APPROVAL_HEADER: X-MCP-Approval
+  AGENT_RUNTIME: langgraph
+  AGENT_MAX_STEPS: "6"
+  AGENT_MAX_TOOL_RETRIES: "2"
+  AGENT_RETRY_BACKOFF_MS: "250"
+  AGENT_DEFAULT_SCOPES: api
+  AGENT_AUTO_APPROVED_TOOLS: triage.generate
+  AGENT_ENABLE_LLM_PLANNER: "true"
+  AGENT_ENABLE_LLM_CRITIC: "true"
+  AGENT_LLM_TIMEOUT_SECONDS: "45"
+  AGENT_CHECKPOINTING: "true"
+  TEMPORAL_ENABLED: "true"
+  TEMPORAL_TARGET_HOST: temporal-frontend.temporal.svc.cluster.local:7233
+  TEMPORAL_NAMESPACE: default
+  TEMPORAL_TASK_QUEUE: skinwatch-notify
+  TEMPORAL_WORKFLOW_PREFIX: skinwatch-notify
+  OTEL_ENABLED: "true"
+  OTEL_SERVICE_NAME: skinwatch-api
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc.cluster.local:4317
+  OTEL_EXPORTER_OTLP_INSECURE: "true"
+  N8N_WEBHOOK_URL: http://skinwatch-n8n:5678/webhook/skinwatch
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: skinwatch-n8n-config
+data:
+  N8N_SECURE_COOKIE: "true"
+  N8N_BASIC_AUTH_ACTIVE: "true"
+  N8N_DIAGNOSTICS_ENABLED: "false"
+  N8N_IMPORT_EXPORT_DIR: /home/node/.n8n/skinwatch
+  N8N_HOST: automations.skinwatch.example.com
+  N8N_PORT: "5678"
+  N8N_PROTOCOL: https
+  WEBHOOK_URL: https://automations.skinwatch.example.com/
+  TZ: UTC

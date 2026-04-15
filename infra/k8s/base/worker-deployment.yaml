@@ -1,4 +1,57 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: worker
+  name: skinwatch-worker
+  labels:
+    app.kubernetes.io/name: skinwatch-worker
+    app.kubernetes.io/component: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: skinwatch-worker
+  template:
+    metadata:
+      labels:
+        app: skinwatch-worker
+        app.kubernetes.io/name: skinwatch-worker
+        app.kubernetes.io/component: worker
+    spec:
+      serviceAccountName: skinwatch-worker
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ghcr.io/example/skinwatch-worker:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - python
+            - -m
+            - backend.workers.temporal.runner
+          envFrom:
+            - configMapRef:
+                name: skinwatch-config
+            - secretRef:
+                name: skinwatch-secrets
+          env:
+            - name: TEMPORAL_ENABLED
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: skinwatch-worker
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi

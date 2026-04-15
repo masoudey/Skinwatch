@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -64,6 +65,45 @@ class Settings(BaseSettings):
     langsmith_api_key: str | None = Field(default=None, validation_alias="LANGCHAIN_API_KEY")
     langsmith_project: str | None = Field(default="SkinWatch", validation_alias="LANGCHAIN_PROJECT")
     langsmith_endpoint: str | None = Field(default=None, validation_alias="LANGCHAIN_ENDPOINT")
+
+    agent_runtime: Literal["langgraph", "openai_agents"] = Field(
+        default="langgraph", validation_alias="AGENT_RUNTIME"
+    )
+    agent_max_steps: int = Field(default=6, validation_alias="AGENT_MAX_STEPS")
+    agent_max_tool_retries: int = Field(default=2, validation_alias="AGENT_MAX_TOOL_RETRIES")
+    agent_retry_backoff_ms: int = Field(default=250, validation_alias="AGENT_RETRY_BACKOFF_MS")
+    agent_default_scopes: str = Field(default="api", validation_alias="AGENT_DEFAULT_SCOPES")
+    agent_auto_approved_tools: str = Field(
+        default="triage.generate", validation_alias="AGENT_AUTO_APPROVED_TOOLS"
+    )
+    agent_enable_llm_planner: bool = Field(default=True, validation_alias="AGENT_ENABLE_LLM_PLANNER")
+    agent_enable_llm_critic: bool = Field(default=True, validation_alias="AGENT_ENABLE_LLM_CRITIC")
+    agent_llm_timeout_seconds: float = Field(
+        default=45.0, validation_alias="AGENT_LLM_TIMEOUT_SECONDS"
+    )
+    agent_checkpointing: bool = Field(default=True, validation_alias="AGENT_CHECKPOINTING")
+
+    mcp_require_approval: bool = Field(default=True, validation_alias="MCP_REQUIRE_APPROVAL")
+    mcp_approval_header: str = Field(default="X-MCP-Approval", validation_alias="MCP_APPROVAL_HEADER")
+
+    temporal_enabled: bool = Field(default=False, validation_alias="TEMPORAL_ENABLED")
+    temporal_target_host: str = Field(default="localhost:7233", validation_alias="TEMPORAL_TARGET_HOST")
+    temporal_namespace: str = Field(default="default", validation_alias="TEMPORAL_NAMESPACE")
+    temporal_task_queue: str = Field(
+        default="skinwatch-notify", validation_alias="TEMPORAL_TASK_QUEUE"
+    )
+    temporal_workflow_prefix: str = Field(
+        default="skinwatch-notify", validation_alias="TEMPORAL_WORKFLOW_PREFIX"
+    )
+
+    otel_enabled: bool = Field(default=False, validation_alias="OTEL_ENABLED")
+    otel_service_name: str = Field(default="skinwatch-api", validation_alias="OTEL_SERVICE_NAME")
+    otel_exporter_otlp_endpoint: str = Field(
+        default="http://otel-collector:4317", validation_alias="OTEL_EXPORTER_OTLP_ENDPOINT"
+    )
+    otel_exporter_otlp_insecure: bool = Field(
+        default=True, validation_alias="OTEL_EXPORTER_OTLP_INSECURE"
+    )
 
 
 @lru_cache(maxsize=1)

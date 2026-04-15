@@ -92,6 +92,20 @@ def main() -> None:
             )
             model = get_peft_model(model, peft_config)
 
+    from ml.training.experiment_tracking import ExperimentTracker
+
+    tracker = ExperimentTracker(
+        experiment="skinwatch-dpo",
+        run_name=f"dpo-{train_method}-{args.base.split('/')[-1]}",
+        tags={"modality": "llm", "method": "dpo"},
+    )
+    tracker.__enter__()
+    tracker.log_params({
+        "base_model": args.base, "mode": args.mode, "train_method": train_method,
+        "epochs": args.epochs, "batch_size": args.batch_size, "learning_rate": args.lr,
+        "beta": 0.1, "max_length": args.max_length,
+    })
+
     training_args = build_training_args(TrainingArguments,
         output_dir=args.output,
         per_device_train_batch_size=args.batch_size,
@@ -103,7 +117,7 @@ def main() -> None:
         fp16=torch_cfg.fp16,
         bf16=torch_cfg.bf16,
         gradient_checkpointing=args.gradient_checkpointing,
-        report_to="none",
+        report_to=tracker.get_report_to(),
     )
 
     trainer = DPOTrainer(
@@ -119,7 +133,10 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=True)
     trainer.save_model(args.output)
     tokenizer.save_pretrained(args.output)
-    print(f"✅ Saved DPO model to {args.output} (mode={args.mode}, method={train_method})")
+    tracker.log_artifacts(args.output, artifact_path="model")
+    tracker.register_model(args.output, name="skinwatch-llm-dpo", stage="Staging")
+    tracker.__exit__(None, None, None)
+    print(f"Saved DPO model to {args.output} (mode={args.mode}, method={train_method})")
 
 
 if __name__ == "__main__":

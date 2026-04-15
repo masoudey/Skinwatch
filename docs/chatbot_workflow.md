@@ -95,7 +95,7 @@ Swap credentials and HTTP nodes as needed (Twilio WhatsApp, Telegram Bot API, et
 
 ### MCP option
 Instead of wiring SQL + bespoke endpoints per node, you can call the MCP façade:
-- `GET /mcp/tools` → discover tool schemas (fhir.query, guideline.search, guardrails.check, careplan.write, automations.log).
+- `GET /mcp/tools` → discover tool schemas (medical_records.query, guideline.search, guardrails.check, careplan.write, automations.log).
 - `POST /mcp/run/guideline.search` from n8n → returns curated snippets (replacing `HTTP Request -> /rag/search`).
 - `POST /mcp/run/guardrails.check` → get deterministic rule hits before invoking LLM.
 This keeps the workflows thin while leveraging the same guardrail logic used by the FastAPI orchestrator and any other MCP-compatible agents.

@@ -59,6 +59,19 @@ def main() -> None:
     args = parse_args()
     torch_cfg = configure_torch(args.device, args.dtype)
 
+    from ml.training.experiment_tracking import ExperimentTracker
+
+    tracker = ExperimentTracker(
+        experiment="skinwatch-intent",
+        run_name=f"intent-{args.model.split('/')[-1]}",
+        tags={"modality": "nlu", "task": "intent"},
+    )
+    tracker.__enter__()
+    tracker.log_params({
+        "model": args.model, "epochs": args.epochs, "batch_size": args.batch_size,
+        "learning_rate": args.learning_rate, "seed": args.seed,
+    })
+
     ds = nlu_data.load_and_clean(args.dataset)
     train_ds, val_ds, test_ds = nlu_data.train_val_test_split(ds, seed=args.seed)
     label2id, id2label = nlu_data.intent_label_maps(ds)
@@ -81,7 +94,7 @@ def main() -> None:
         evaluation_strategy="epoch",
         save_strategy="epoch",
         logging_steps=25,
-        report_to="none",
+        report_to=tracker.get_report_to(),
         seed=args.seed,
         fp16=torch_cfg.fp16,
         bf16=torch_cfg.bf16,
@@ -100,11 +113,15 @@ def main() -> None:
     if args.eval_test:
         test_metrics = trainer.evaluate(eval_dataset=tokenized_test, metric_key_prefix="test")
         if "test_accuracy" in test_metrics:
-            print(f"Test accuracy: {test_metrics["test_accuracy"]:.4f}")
+            tracker.log_metrics({"test_accuracy": test_metrics["test_accuracy"]})
+            print(f"Test accuracy: {test_metrics['test_accuracy']:.4f}")
     args.output.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(args.output)
     tokenizer.save_pretrained(args.output)
     (args.output / "label2id.json").write_text(str(label2id))
+    tracker.log_artifacts(args.output, artifact_path="model")
+    tracker.register_model(args.output, name="skinwatch-intent-classifier", stage="Staging")
+    tracker.__exit__(None, None, None)
     print(f"Saved intent classifier to {args.output}")
 
 

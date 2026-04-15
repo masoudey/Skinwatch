@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from backend.db.repository import knowledge as fhir_store
+from backend.db.repository import records_store
 
 
 def test_extract_condition_parses_core_fields():
@@ -11,7 +11,7 @@ def test_extract_condition_parses_core_fields():
         "verificationStatus": {"coding": [{"code": "confirmed"}]},
         "onsetDateTime": "2024-01-01T10:00:00Z",
     }
-    out = fhir_store._extract_condition(resource, "p1")
+    out = records_store._extract_condition(resource, "p1")
     assert out["id"] == "c1"
     assert out["code"] == "I10"
     assert out["clinical_status"] == "active"
@@ -27,7 +27,7 @@ def test_extract_observation_value_and_dates():
         "effectiveDateTime": "2024-02-02T08:30:00Z",
         "issued": "2024-02-02T09:00:00Z",
     }
-    out = fhir_store._extract_observation(resource, "p1")
+    out = records_store._extract_observation(resource, "p1")
     assert out["value"].startswith("130")
     assert isinstance(out["effective_at"], datetime)
     assert isinstance(out["issued_at"], datetime)

@@ -122,7 +122,7 @@ def _extract_allergy(resource: dict[str, Any], patient_id: str) -> dict[str, Any
 def _upsert_generic(conn, resource_id: str, patient_id: str, resource_type: str, resource: dict[str, Any], indexed_at: datetime):
     query = text(
         """
-        INSERT INTO fhir_resources (id, patient_id, resource_type, resource_jsonb, indexed_at)
+        INSERT INTO medical_records_resources (id, patient_id, resource_type, resource_jsonb, indexed_at)
         VALUES (:id, :patient_id, :resource_type, :resource::jsonb, :indexed_at)
         ON CONFLICT (id)
         DO UPDATE SET resource_jsonb = EXCLUDED.resource_jsonb, indexed_at = EXCLUDED.indexed_at
@@ -160,10 +160,10 @@ def _upsert_typed(conn, table: str, payload: dict[str, Any], datetime_fields: li
 TypedExtractor = Callable[[dict[str, Any], str], dict[str, Any]]
 
 SPECIALIZED: dict[str, tuple[str, TypedExtractor, list[str]]] = {
-    "Condition": ("fhir_conditions", _extract_condition, ["onset_at", "recorded_at"]),
-    "MedicationStatement": ("fhir_medication_statements", _extract_medication_statement, ["effective_at", "recorded_at"]),
-    "Observation": ("fhir_observations", _extract_observation, ["effective_at", "issued_at"]),
-    "AllergyIntolerance": ("fhir_allergy_intolerances", _extract_allergy, ["recorded_at"]),
+    "Condition": ("medical_records_conditions", _extract_condition, ["onset_at", "recorded_at"]),
+    "MedicationStatement": ("medical_records_medication_statements", _extract_medication_statement, ["effective_at", "recorded_at"]),
+    "Observation": ("medical_records_observations", _extract_observation, ["effective_at", "issued_at"]),
+    "AllergyIntolerance": ("medical_records_allergy_intolerances", _extract_allergy, ["recorded_at"]),
 }
 
 FILTER_FIELDS: dict[str, set[str]] = {
@@ -176,7 +176,7 @@ FILTER_FIELDS: dict[str, set[str]] = {
 
 def upsert_resource(resource_type: str, patient_id: str, resource: dict[str, Any]) -> dict[str, Any]:
     indexed_at = _now()
-    resource_id = resource.get("id") or f"fhir_{uuid.uuid4().hex[:12]}"
+    resource_id = resource.get("id") or f"medical_records_{uuid.uuid4().hex[:12]}"
     payload = {
         "id": resource_id,
         "patient_id": patient_id,
@@ -194,7 +194,7 @@ def upsert_resource(resource_type: str, patient_id: str, resource: dict[str, Any
                 typed_payload["indexed_at"] = indexed_at
                 _upsert_typed(conn, table, typed_payload, dt_fields)
     except SQLAlchemyError as exc:  # pragma: no cover - relies on external DB
-        logger.warning("FHIR upsert failed: {}", exc)
+        logger.warning("Medical records upsert failed: {}", exc)
     return payload
 
 
@@ -209,7 +209,7 @@ def _query_generic(resource_type: str, patient_id: str | None, filters: dict[str
         clauses.append(f"resource_jsonb ->> '{key}' = :{param_key}")
         params[param_key] = str(value)
     query = text(
-        "SELECT resource_jsonb FROM fhir_resources WHERE " + " AND ".join(clauses) + " ORDER BY indexed_at DESC LIMIT 100"
+        "SELECT resource_jsonb FROM medical_records_resources WHERE " + " AND ".join(clauses) + " ORDER BY indexed_at DESC LIMIT 100"
     )
     with engine.begin() as conn:
         rows = conn.execute(query, params)
@@ -246,5 +246,5 @@ def query_resources(resource_type: str, patient_id: str | None = None, filters: 
             return _query_typed(table, patient_id, allowed_fields=allowed, filters=filters)
         return _query_generic(resource_type, patient_id, filters)
     except SQLAlchemyError as exc:  # pragma: no cover - relies on external DB
-        logger.warning("FHIR query failed: {}", exc)
+        logger.warning("Medical records query failed: {}", exc)
         return []

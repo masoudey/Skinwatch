@@ -17,6 +17,7 @@ def build_graph():
     graph.add_node("memory", memory_node.load_memory)
     graph.add_node("guardrails", safety_node.run_guardrails)
     graph.add_node("intent_response", planner_node.intent_response)
+    graph.add_node("medication_update", planner_node.medication_update_response)
     graph.add_node("clarify_response", planner_node.clarification_response)
     graph.add_node("emergency_response", planner_node.emergency_response)
     graph.add_node("build_context", rag_node.build_context)
@@ -33,12 +34,14 @@ def build_graph():
         route_after_guardrails,
         {
             "non_triage": "intent_response",
+            "medication_update": "medication_update",
             "clarify": "clarify_response",
             "red_flag": "emergency_response",
             "triage": "build_context",
         },
     )
     graph.add_edge("intent_response", "persist")
+    graph.add_edge("medication_update", "persist")
     graph.add_edge("clarify_response", "persist")
     graph.add_edge("emergency_response", "persist")
     graph.add_edge("build_context", "generate")

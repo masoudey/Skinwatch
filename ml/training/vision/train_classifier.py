@@ -166,6 +166,20 @@ def main() -> None:
         preds = np.argmax(logits, axis=-1)
         return {"accuracy": float((preds == labels).mean())}
 
+    from ml.training.experiment_tracking import ExperimentTracker
+
+    tracker = ExperimentTracker(
+        experiment="skinwatch-vision",
+        run_name=f"vision-{args.model}-{args.dataset}",
+        tags={"modality": "vision", "architecture": args.model, "dataset": args.dataset},
+    )
+    tracker.__enter__()
+    tracker.log_params({
+        "model": args.model, "dataset": args.dataset, "epochs": args.epochs,
+        "batch_size": args.batch_size, "learning_rate": args.learning_rate,
+        "num_classes": len(label2id),
+    })
+
     eval_strategy = "epoch" if eval_ds is not None else "no"
     training_args = build_training_args(TrainingArguments,
         output_dir=args.output,
@@ -182,7 +196,7 @@ def main() -> None:
         load_best_model_at_end=eval_ds is not None,
         metric_for_best_model="accuracy",
         remove_unused_columns=False,
-        report_to="none",
+        report_to=tracker.get_report_to(),
     )
 
     trainer = Trainer(
@@ -198,6 +212,9 @@ def main() -> None:
     Path(args.output).mkdir(parents=True, exist_ok=True)
     model.save_pretrained(args.output)
     processor.save_pretrained(args.output)
+    tracker.log_artifacts(args.output, artifact_path="model")
+    tracker.register_model(args.output, name="skinwatch-vision-classifier", stage="Staging")
+    tracker.__exit__(None, None, None)
 
 
 if __name__ == "__main__":

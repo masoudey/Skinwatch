@@ -8,6 +8,8 @@ from backend.api.app.schemas.triage import TriageRequest
 
 class GraphState(TypedDict):
     request: TriageRequest
+    agent_session_id: NotRequired[str]
+    agent_trace: NotRequired[dict[str, Any]]
     image_url: NotRequired[str]
     audio_url: NotRequired[str]
     image_summary: NotRequired[dict[str, Any]]
@@ -25,3 +27,4 @@ class GraphState(TypedDict):
     context: NotRequired[dict[str, Any]]
     response: NotRequired[dict[str, Any]]
     careplan_id: NotRequired[str]
+    skip_careplan_persist: NotRequired[bool]

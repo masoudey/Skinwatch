@@ -15,7 +15,7 @@ from backend.db.models.tables import guideline_chunks
 from backend.api.app.settings import get_settings
 from backend.db.session import engine
 from backend.api.app.schemas.triage import TriageRequest
-from backend.db.repository import knowledge as fhir_store
+from backend.db.repository import records_store
 from backend.agent.rag.embedder import Embedder
 from backend.agent.rag.types import Passage
 from backend.agent.rag.vector_store import VectorStore
@@ -153,9 +153,10 @@ def _query_pgvector_store(query_text: str, limit: int) -> list[GuidelineHit]:
 
 
 def _fallback_guidelines(query_text: str, limit: int) -> list[GuidelineHit]:
-    matches = process.extract(query_text, LOCAL_GUIDELINES, limit=limit)
+    fallback_corpus = {slug: item["content"] for slug, item in LOCAL_GUIDELINES.items()}
+    matches = process.extract(query_text, fallback_corpus, limit=limit)
     hits: list[GuidelineHit] = []
-    for slug, score, _ in matches:
+    for _, score, slug in matches:
         item = LOCAL_GUIDELINES[slug]
         meta = item["meta"]
         hits.append(
@@ -322,10 +323,10 @@ def answer_with_langchain_qa(question: str) -> dict[str, Any]:
 
 
 def fetch_patient_facts(patient_id: str) -> dict[str, Any]:
-    conditions = fhir_store.query_resources("Condition", patient_id)
-    medications = fhir_store.query_resources("MedicationStatement", patient_id)
-    allergies = fhir_store.query_resources("AllergyIntolerance", patient_id)
-    observations = fhir_store.query_resources("Observation", patient_id)
+    conditions = records_store.query_resources("Condition", patient_id)
+    medications = records_store.query_resources("MedicationStatement", patient_id)
+    allergies = records_store.query_resources("AllergyIntolerance", patient_id)
+    observations = records_store.query_resources("Observation", patient_id)
     return {
         "patient_id": patient_id,
         "conditions": conditions,

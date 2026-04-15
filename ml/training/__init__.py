@@ -9,4 +9,7 @@ __all__ = [
     "fusion",
     "nlu",
     "hardware",
+    "hf_compat",
+    "rag",
+    "policy",
 ]

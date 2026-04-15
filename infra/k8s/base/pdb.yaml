@@ -1,0 +1,39 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: skinwatch-api-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: skinwatch-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: skinwatch-mcp-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: skinwatch-mcp
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: skinwatch-worker-pdb
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: skinwatch-worker
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: skinwatch-n8n-pdb
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: skinwatch-n8n

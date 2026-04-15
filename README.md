@@ -3,11 +3,18 @@
 Safety-aware multimodal dermatology triage & self-care assistant. Combines patient history, photos, voice notes, and text inputs to output grounded triage guidance with deterministic guardrails.
 
 ## Features
-- FastAPI gateway with auth, media presign, FHIR CRUD, and `/chat/triage` orchestration.
+- FastAPI gateway with auth, media presign, medical records CRUD, and `/chat/triage` orchestration.
 - LangGraph agent flow with NLU, clarification routing, and RAG.
+- Runtime switch via `AGENT_RUNTIME=langgraph|openai_agents` with shared tool interface.
+- `openai_agents` runtime now runs a bounded planner/act/observe/critic loop with checkpointing.
 - Deterministic rule packs (red flags, contraindications, image quality, reading-grade constraints).
 - NLU intent/NER with confidence threshold and clarification prompts.
 - Retrieval layer over Postgres JSONB + pgvector guidelines.
+- MCP toolkit with tools, resources, prompts, and approval hooks.
+- Temporal workflows for notify/followup/escalation (`/notify/workflow` + worker service).
+- OpenTelemetry tracing for FastAPI + HTTPX + SQLAlchemy export to OTLP collector.
+- Eval quality gates for red-flag recall, tool success, latency p95, and schema-valid rate.
+- Agentic eval gates for loop completion, step-budget compliance, and approval-policy compliance.
 - Multimodal training scripts for text (Llama), vision, audio, and fusion.
 - Docker Compose stack (API + stub multimodal engine + MinIO + n8n).
 - MCP tool catalog for external automation/agents.
@@ -22,6 +29,11 @@ uvicorn backend.api.app.main:app --reload
 ```
 Visit `http://localhost:8000/docs` for OpenAPI.
 
+Run quality gates:
+```bash
+python -m backend.eval.harness --ci-gate
+```
+
 ## Docker Compose
 ```bash
 cp .env.example .env
@@ -33,7 +45,9 @@ Services:
 - `minio` -> object storage for media uploads.
 - `web` -> React + Tailwind caregiver console on `localhost:4173` (served via Nginx).
 - `n8n` -> optional automation instance mounting `automation/n8n/workflows`.
+- `temporal-worker` -> Temporal worker for notify/followup/escalation workflows.
 Postgres runs in Neon; connection baked into `.env` and Compose env.
+Temporal server should be reachable via `TEMPORAL_TARGET_HOST` (for Docker on macOS, `host.docker.internal:7233`).
 
 ## Hugging Face Spaces
 Use `infra/docker/hf_space/Spacefile` and `infra/docker/api.Dockerfile` inside a Docker Space. Configure secrets (`DATABASE_URL`, `JWT_SECRET`, `LLM_URL`, `VLM_URL`, `WHISPER_URL`) in the Space settings. FastAPI docs render at `/docs` once the container starts.
@@ -105,8 +119,24 @@ Each modality has a dedicated entrypoint under `ml/training/` that references on
 
 ## Model Context Protocol (MCP)
 - Set `ENABLE_MCP=true` in `.env` to expose the toolkit.
-- `GET /mcp/tools` lists available tools (`fhir.query`, `guideline.search`, `guardrails.check`, `careplan.write`, `automations.log`).
+- `GET /mcp/tools` lists available tools (`medical_records.query`, `guideline.search`, `guardrails.check`, `careplan.write`, `automations.log`).
 - `POST /mcp/run/{tool_name}` executes a tool; payload must match the schema.
+- `GET /mcp/resources`, `GET /mcp/resources/read?uri=...` provide context resources.
+- `GET /mcp/prompts`, `POST /mcp/prompts/{name}/render` expose prompt templates.
+- High-risk tools require approval header: `X-MCP-Approval: approved`.
+
+## Agentic runtime controls
+- Set `AGENT_RUNTIME=openai_agents` to enable planner/act/observe/critic execution.
+- Runtime controls (see `.env.example`): `AGENT_MAX_STEPS`, `AGENT_MAX_TOOL_RETRIES`,
+  `AGENT_RETRY_BACKOFF_MS`, `AGENT_CHECKPOINTING`, `AGENT_ENABLE_LLM_PLANNER`,
+  `AGENT_ENABLE_LLM_CRITIC`.
+- Policy controls: `AGENT_DEFAULT_SCOPES`, `AGENT_AUTO_APPROVED_TOOLS`.
+- `POST /chat/triage` accepts optional request fields:
+  - `agent_session_id`: resume from in-memory checkpoint.
+  - `agent_scopes`: override default scopes for this request.
+  - `agent_approved_tools`: explicit tool approvals for this request.
+- You can also send approval header `X-MCP-Approval: approved` to auto-approve
+  `triage.generate` and `careplan.write` in `/chat/triage`.
 
 ## Prompt templates
 - System prompt: `backend/agent/planner/prompts/system.md`
@@ -120,7 +150,7 @@ Each modality has a dedicated entrypoint under `ml/training/` that references on
 - `docker-compose.yml` wires API, web, multimodal stub, MinIO, and n8n.
 
 ## Next steps
-1. Implement FHIR resource validation + Alembic migrations.
+1. Implement medical record resource validation + Alembic migrations.
 2. Swap stub multimodal engine with actual Qwen2-VL + Whisper + Llama endpoints (vLLM/TGI).
 3. Flesh out mobile/web clients using the provided API surface.
 4. Expand pytest coverage for guardrails + retrieval + schema validation.

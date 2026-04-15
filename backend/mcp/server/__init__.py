@@ -1,3 +1,3 @@
-from .toolkit import MCPToolkit, toolkit
+from .registry import MCPToolkit, toolkit
 
 __all__ = ["MCPToolkit", "toolkit"]

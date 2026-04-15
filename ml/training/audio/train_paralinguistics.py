@@ -133,6 +133,20 @@ def main() -> None:
 
     data_collator = DataCollatorSpeechSeq2SeqWithPadding(processor=processor)
 
+    from ml.training.experiment_tracking import ExperimentTracker
+
+    tracker = ExperimentTracker(
+        experiment="skinwatch-audio",
+        run_name=f"whisper-{args.dataset}",
+        tags={"modality": "audio", "dataset": args.dataset, "base_model": args.base_model},
+    )
+    tracker.__enter__()
+    tracker.log_params({
+        "base_model": args.base_model, "dataset": args.dataset,
+        "epochs": args.epochs, "batch_size": args.batch_size,
+        "learning_rate": args.learning_rate, "lora_r": 8,
+    })
+
     training_args = build_training_args(Seq2SeqTrainingArguments,
         output_dir=args.output,
         per_device_train_batch_size=args.batch_size,
@@ -145,7 +159,7 @@ def main() -> None:
         bf16=torch_cfg.bf16,
         gradient_checkpointing=args.gradient_checkpointing,
         save_strategy="epoch",
-        report_to="none",
+        report_to=tracker.get_report_to(),
     )
 
     trainer = Seq2SeqTrainer(
@@ -158,6 +172,9 @@ def main() -> None:
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(args.output)
     processor.save_pretrained(args.output)
+    tracker.log_artifacts(args.output, artifact_path="model")
+    tracker.register_model(args.output, name="skinwatch-whisper-asr", stage="Staging")
+    tracker.__exit__(None, None, None)
 
 
 if __name__ == "__main__":
