@@ -1,67 +1,138 @@
-import { useEffect, useState } from "react";
-import type { Patient } from "./types";
-import { PatientLookup } from "./components/PatientLookup";
-import { PatientSummary } from "./components/PatientSummary";
-import { ChatPanel } from "./components/ChatPanel";
-import { KnowledgePanel } from "./components/KnowledgePanel";
-import { TriagePanel } from "./components/TriagePanel";
-import { AuthPanel } from "./components/AuthPanel";
-import { getStoredToken, setAuthToken } from "./lib/api";
+import { useState } from "react";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
+import { PatientProvider } from "./context/PatientContext";
+import { ToastContainer } from "./components/ui/Toast";
+import { Sidebar } from "./components/layout/Sidebar";
+import type { Page } from "./components/layout/Sidebar";
+import { LoginPage } from "./pages/LoginPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { TriagePage } from "./pages/TriagePage";
+import { ChatPage } from "./pages/ChatPage";
+import { PatientPage } from "./pages/PatientPage";
+import { KnowledgePage } from "./pages/KnowledgePage";
+import { NotifyPage } from "./pages/NotifyPage";
+import { RecordsPage } from "./pages/RecordsPage";
 
-function App() {
-  const [patient, setPatient] = useState<Patient | null>(null);
-  const [query, setQuery] = useState("");
-  const [token, setToken] = useState<string | null>(getStoredToken());
+// ── Page titles for the header ────────────────────────────────────────────────
+const PAGE_TITLES: Record<Page, string> = {
+  dashboard: "Dashboard",
+  triage:    "Triage",
+  chat:      "Chat",
+  patient:   "Patient",
+  records:   "Records",
+  knowledge: "Knowledge",
+  notify:    "Notify",
+};
 
-  useEffect(() => {
-    setAuthToken(token);
-  }, [token]);
+// ── Main app shell (authenticated) ────────────────────────────────────────────
+function AppShell() {
+  const [page, setPage] = useState<Page>("dashboard");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  function renderPage() {
+    switch (page) {
+      case "dashboard": return <DashboardPage onNavigate={(p) => setPage(p)} />;
+      case "triage":    return <TriagePage />;
+      case "chat":      return <ChatPage />;
+      case "patient":   return <PatientPage />;
+      case "records":   return <RecordsPage />;
+      case "knowledge": return <KnowledgePage />;
+      case "notify":    return <NotifyPage />;
+    }
+  }
+
+  const navigate = (p: Page) => {
+    setPage(p);
+    setMobileNavOpen(false);
+  };
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="border-b border-slate-200 bg-white/70 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-brand-700">SkinWatch</p>
-            <h1 className="text-2xl font-semibold text-slate-900">Safety-first caregiver console</h1>
-            <p className="text-sm text-slate-500">
-              Connect n8n workflows, NLU routing, and triage with guardrails from a single pane.
-            </p>
-          </div>
-          <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-medium text-brand-700">
-            API base: {import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"}
-          </span>
-        </div>
-      </header>
+    <div className="flex h-screen overflow-hidden bg-slate-100">
+      {/* Desktop sidebar */}
+      <div className="hidden md:flex">
+        <Sidebar
+          current={page}
+          onNavigate={navigate}
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed((v) => !v)}
+        />
+      </div>
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-3">
-        <aside className="space-y-4">
-          <AuthPanel onAuth={setToken} token={token} />
-          <PatientLookup onSelect={setPatient} />
-          <PatientSummary patient={patient} />
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <label className="text-sm font-medium text-slate-600" htmlFor="guidelineQuery">
-              Retrieval query
-            </label>
-            <input
-              id="guidelineQuery"
-              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-200"
-              placeholder="e.g. swelling and fever"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+      {/* Mobile sidebar overlay */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-40 flex md:hidden">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-50 flex">
+            <Sidebar
+              current={page}
+              onNavigate={navigate}
+              collapsed={false}
+              onToggle={() => setMobileNavOpen(false)}
             />
-            <p className="mt-2 text-xs text-slate-500">We&apos;ll fetch curated snippets via `/rag/search`.</p>
           </div>
-        </aside>
+        </div>
+      )}
 
-        <section className="space-y-4 lg:col-span-2">
-          <TriagePanel patient={patient} />
-          <ChatPanel patient={patient} />
-          <KnowledgePanel query={query} />
-        </section>
-      </main>
+      {/* Main content */}
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Top bar (mobile hamburger + page title) */}
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 md:px-6">
+          <button
+            onClick={() => setMobileNavOpen(true)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 md:hidden"
+            aria-label="Open navigation"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-5 w-5" aria-hidden="true">
+              <line x1="3" y1="6"  x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+
+          <h1 className="text-base font-semibold text-slate-800">{PAGE_TITLES[page]}</h1>
+
+          <div className="ml-auto flex items-center gap-2">
+            <span className="hidden rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-medium text-brand-700 sm:inline">
+              {import.meta.env.VITE_API_BASE_URL ?? "localhost:8000"}
+            </span>
+          </div>
+        </header>
+
+        {/* Page content */}
+        <main
+          id="main-content"
+          className="flex-1 overflow-y-auto px-4 py-6 md:px-8"
+          tabIndex={-1}
+        >
+          {renderPage()}
+        </main>
+      </div>
     </div>
   );
 }
 
-export default App;
+// ── Root with auth gate ───────────────────────────────────────────────────────
+function AuthGate() {
+  const { token } = useAuth();
+  return token ? <AppShell /> : <LoginPage />;
+}
+
+// ── App entry point ───────────────────────────────────────────────────────────
+export default function App() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <PatientProvider>
+          <AuthGate />
+          <ToastContainer />
+        </PatientProvider>
+      </AuthProvider>
+    </ToastProvider>
+  );
+}
